@@ -1,0 +1,37 @@
+name: Aggiornamento aperto Sardegna
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */3 * * *'
+  push:
+    paths:
+      - '*.mjs'
+      - '*.cjs'
+      - 'package*.json'
+      - '.github/workflows/forecast.yml'
+permissions:
+  contents: write
+concurrency:
+  group: forecast-data
+  cancel-in-progress: false
+jobs:
+  forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node forecast.mjs
+      - name: Validate and retain compact daily history
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const d=JSON.parse(fs.readFileSync("forecast.json")); if(!d.records.length||!d.records.some(r=>r.score!==null&&r.models.length>=2))throw Error("No valid forecast"); fs.mkdirSync("history",{recursive:true}); let p="history/"+d.generated.slice(0,10)+".jsonl"; let row={generated:d.generated,records:d.records.map(r=>({spot:r.spot,date:r.date,event:r.event,time:r.time,score:r.score,reliability:r.reliability,agreement:r.agreement,models:r.models.map(m=>({name:m.name,score:m.score,run:m.run}))}))}; fs.appendFileSync(p,JSON.stringify(row)+"\n")'
+      - name: Publish forecast cache
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add forecast.json history/
+          git diff --cached --quiet || git commit -m 'Update weather data cache'
+          git push
