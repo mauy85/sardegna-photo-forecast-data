@@ -9,3 +9,7 @@ Il progetto legge direttamente i dati grezzi aperti, non il servizio API gratuit
 
 ## Esecuzione
 Node 22. `npm ci --ignore-scripts`, `node forecast.mjs --test` (due casi), `node forecast.mjs` (tutte le località, oggi e domani). I processi paralleli sono isolati per modello e scrivono un unico file cache, non fanno richieste per ogni visitatore. Il workflow pianificato aggiorna il JSON e uno storico sintetico dei punteggi per la calibrazione futura. Nessun servizio a pagamento, nessuna credenziale nelle sorgenti. Il software è fornito così com'è.
+
+## Indici distinti (27 dicembre 2026)
+Le previsioni solari riportano score (qualita fotografica), chroma (intensita cromatica delle nuvole), colorAgreement e scoreMethod (foto-colore-1). legacyScore conserva il precedente indice. La media ponderata viene applicata separatamente a ogni indice. Un cielo limpido puo offrire buona luce fotografica ma non nubi colorate; un cielo completamente coperto o piovoso riduce entrambi gli indici. Non sono probabilita calibrate.
+
