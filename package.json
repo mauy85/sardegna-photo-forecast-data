@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "@openmeteo/file-reader": "^0.0.21"
+  }
+}
