@@ -13,3 +13,5 @@ Node 22. `npm ci --ignore-scripts`, `node forecast.mjs --test` (due casi), `node
 ## Indici distinti (27 dicembre 2026)
 Le previsioni solari riportano score (qualita fotografica), chroma (intensita cromatica delle nuvole), colorAgreement e scoreMethod (foto-colore-1). legacyScore conserva il precedente indice. La media ponderata viene applicata separatamente a ogni indice. Un cielo limpido puo offrire buona luce fotografica ma non nubi colorate; un cielo completamente coperto o piovoso riduce entrambi gli indici. Non sono probabilita calibrate.
 
+
+23 nuovi punti indicativi con coordinate tratte da GeoNames (https://www.geonames.org/), CC BY 4.0. Totale 46 località.
