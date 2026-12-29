@@ -2,7 +2,7 @@ name: Aggiornamento aperto Sardegna
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17,47 * * * *'
   push:
     paths:
       - '*.mjs'
