@@ -2,7 +2,7 @@ name: Aggiornamento aperto Sardegna
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: '17 * * * *'
   push:
     paths:
       - '*.mjs'
@@ -13,7 +13,7 @@ permissions:
   contents: write
 concurrency:
   group: forecast-data
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   forecast:
     runs-on: ubuntu-latest
@@ -23,12 +23,40 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node forecast.mjs
+      - name: Check whether forecast refresh is needed
+        id: cache
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          let refresh = true;
+          try {
+            const d = JSON.parse(fs.readFileSync('forecast.json', 'utf8'));
+            const now = Date.now();
+            const hour = 3600000;
+            const age = now - Date.parse(d.generated);
+            const remaining = Date.parse(d.expires) - now;
+            const today = new Date(now).toLocaleDateString('sv-SE', {timeZone: 'Europe/Rome'});
+            const tomorrow = new Date(Date.parse(today + 'T12:00:00Z') + 24 * hour).toISOString().slice(0, 10);
+            const validDays = new Set(d.records.filter(r => Number.isFinite(r.score) && Array.isArray(r.models) && r.models.length >= 2).map(r => r.date));
+            refresh = process.env.GITHUB_EVENT_NAME !== 'schedule' || !(age >= 0 && age < 3 * hour && remaining > hour && validDays.has(today) && validDays.has(tomorrow));
+          } catch (e) {
+            console.log('Missing or invalid forecast cache; forcing refresh.');
+          }
+          console.log(refresh ? 'Recalculation needed' : 'Cache fresh; skip recalculation');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'refresh=' + refresh + '\n');
+          JS
+      - if: steps.cache.outputs.refresh == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: steps.cache.outputs.refresh == 'true'
+        run: node forecast.mjs --test
+      - if: steps.cache.outputs.refresh == 'true'
+        run: node forecast.mjs
       - name: Validate and retain compact daily history
+        if: steps.cache.outputs.refresh == 'true'
         run: |
           node --input-type=module -e 'import fs from "node:fs"; const d=JSON.parse(fs.readFileSync("forecast.json")); if(!d.records.length||!d.records.some(r=>r.score!==null&&r.models.length>=2))throw Error("No valid forecast"); fs.mkdirSync("history",{recursive:true}); let p="history/"+d.generated.slice(0,10)+".jsonl"; let row={generated:d.generated,records:d.records.map(r=>({spot:r.spot,date:r.date,event:r.event,time:r.time,score:r.score,chroma:r.chroma??null,scoreMethod:r.scoreMethod??"legacy",reliability:r.reliability,agreement:r.agreement,colorAgreement:r.colorAgreement??null,models:r.models.map(m=>({name:m.name,score:m.score,chroma:m.chroma??null,run:m.run}))}))}; fs.appendFileSync(p,JSON.stringify(row)+"\n")'
       - name: Publish forecast cache
+        if: steps.cache.outputs.refresh == 'true'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
